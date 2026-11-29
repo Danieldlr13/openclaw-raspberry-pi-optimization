@@ -14,11 +14,11 @@ permissions:
 jobs:
   mem:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        variant: [base, update, skills, diag, cron, ui, todo, heap1024]
+        variant: [base, defaultinstall, ui, arena2, semi4, ui+arena2, ui+semi4, ui+arena2+semi4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,7 +34,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mem-${{ matrix.variant }}
+          name: mem-${{ strategy.job-index }}
           path: |
             ${{ runner.temp }}/mem/*.csv
             ${{ runner.temp }}/mem/*.log
