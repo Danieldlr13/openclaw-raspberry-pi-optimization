@@ -50,3 +50,29 @@ Límites de esta medición (importantes):
   servicio. Un `Environment=` en un drop-in de systemd sí lo mantiene.
 - Control UI apagado (`gateway.controlUi.enabled=false`) quita el panel web; el inicio de sesión desde el panel no estaría
   disponible mientras esté apagado. Es un cambio recargable en caliente (`config-reload-plan.ts`), pero no lo he verificado.
+
+## CORRECCIÓN (iteración 5): las cifras de memoria de la iteración 4 estaban mal
+
+La ronda 46258498429 dio ~732 MiB para `ui+arena2+semi4` y ~801 MiB para `ui`. Repetida con diagnóstico (runs 46289775001 y
+46291075468; config aplicada verificada con `openclaw config get` y GET / = 404), el resultado estable es otro. Dos réplicas por
+variante, que coinciden entre sí (±10 MiB). No sé por qué la ronda anterior dio menos; la retiro.
+
+| Variante | RSS 600 s | Pico | CPU a 600 s |
+| --- | --- | --- | --- |
+| base | 1015 / 1019 | 1842 / 1804 | 34 / 30 s |
+| `semi4` | 1004 / 1010 | 1429 / 1447 | 31 / 32 s |
+| `ui` | 992 / 996 | 1785 / 1689 | 26 / 27 s |
+| `ui+arena2+semi4` | 910 / 919 | 1349 / 1384 | 30 / 31 s |
+
+- Control UI apagado ahorra ~20 MiB en reposo (no ~200).
+- La palanca útil es `--max-semi-space-size=4`: recorta el pico de arranque ~400 MiB sin costo de CPU medible.
+- Combinación completa: reposo ~-10 %, pico ~-25 %.
+
+## Iteración 6: unidades transitorias (systemd-test, run 46291443955): 0 fallos
+
+Reproduce la Pi: oficial + plugins externos corriendo como unidad transitoria (`systemd-run`, como `claw on`).
+- Sin `--start-cmd`, `install-lite.sh` se niega y no para el gateway.
+- Con `--start-cmd`, instala, rearranca y verifica.
+- **Un drop-in en `/etc/systemd/system/<unidad>.service.d/` sí aplica a una unidad transitoria**: `MALLOC_ARENA_MAX`,
+  `NODE_OPTIONS` y `OPENCLAW_NO_RESPAWN` llegaron al proceso. No hace falta editar `claw` (`patch-claw.sh` queda como alternativa).
+- `rollback-lite.sh` restaura el oficial y retira el drop-in.
