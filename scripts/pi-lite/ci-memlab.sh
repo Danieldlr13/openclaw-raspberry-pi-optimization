@@ -30,6 +30,8 @@ if (has("diag")) c.diagnostics = { enabled: false };
 if (has("cron")) c.cron = { enabled: false };
 if (has("ui")) c.gateway.controlUi = { enabled: false };
 require("fs").writeFileSync(process.env.OPENCLAW_STATE_DIR + "/openclaw.json", JSON.stringify(c, null, 2));'
+say "config escrita: $(node -e 'const c=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log(JSON.stringify({controlUi:c.gateway.controlUi,update:c.update,skills:c.skills,diagnostics:c.diagnostics,cron:c.cron}))' "$OPENCLAW_STATE_DIR/openclaw.json")"
+say "config según openclaw: controlUi.enabled=$(openclaw config get gateway.controlUi.enabled 2>&1 | tail -1)"
 openclaw config validate >"$OUT/validate.log" 2>&1; RC=$?; say "config validate exit=$RC"
 [ $RC -ne 0 ] && { head -20 "$OUT/validate.log"; exit 11; }
 
@@ -47,6 +49,8 @@ for i in $(seq 1 300); do
   sleep 1
 done
 say "startupz 200 tras ${READY:-NO}s"
+say "GET / -> HTTP $(curl -s -o /dev/null -m 3 -w '%{http_code}' http://127.0.0.1:$PORT/) (404 = Control UI apagado; 200 = servido)"
+say "CPUs visibles: $(nproc)  | modelo: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs) $(lscpu | grep -m1 -i 'Model name' | cut -d: -f2 | xargs)"
 
 echo "variante,t_s,rss_mib,pico_mib,threads,anon_mib,cpu_s" >"$OUT/series.csv"
 snap() {

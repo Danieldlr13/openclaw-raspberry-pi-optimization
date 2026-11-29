@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [base, semi4, ui+arena2+semi4]
+        variant: [ui, ui+arena2+semi4]
         rep: [1, 2]
     steps:
       - uses: actions/checkout@v4
