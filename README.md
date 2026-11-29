@@ -113,4 +113,4 @@ More detail: [docs/INSTALL.md](docs/INSTALL.md) (options and troubleshooting) an
 If you let a coding agent do the install, give it [docs/AGENT-INSTRUCTIONS.md](docs/AGENT-INSTRUCTIONS.md).
 
 ## License
-[MIT](LICENSE). OpenClaw is MIT-licensed by the OpenClaw Foundation; packages built here include its license and notices.
+[MIT](LICENSE). OpenClaw is MIT-licensed by the OpenClaw Foundation; packages built here include its license and notices. See [NOTICE](NOTICE.md).
