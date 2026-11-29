@@ -22,8 +22,8 @@ WhatsApp already linked. I did not see those logs myself.
 was measured shortly after a fresh start. A freshly started gateway always uses less. In CI, the same package went from about
 1.8 GB to about 1.0 GB during its first minutes. Re-measure after hours of use before claiming any saving.
 
-Not confirmed in these measurements: a real incoming WhatsApp message answered by the assistant, an OpenAI/Codex reply, and the
-Bedrock fallback. CI could not test them (no real accounts).
+After installing, the author tested WhatsApp on that Pi and reports that it works. That is self-reported and was not independently
+verified. Not confirmed: an OpenAI/Codex reply and the Bedrock fallback after the install. CI could not test any of this (no real accounts).
 
 ## In CI (GitHub Actions ARM64 runner, 2 cores, Neoverse-N2), idle gateway, no traffic
 
