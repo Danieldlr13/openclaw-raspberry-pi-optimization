@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Vuelve al paquete oficial de OpenClaw 2026.11.10 y restaura la config y las credenciales de una copia de seguridad.
 #
-#   rollback-lite.sh <directorio-de-copia> [--service <unidad>] [--system|--user] [--no-service] [--restore-state]
+#   rollback-lite.sh <directorio-de-copia> [--service <unidad>] [--system|--user] [--no-service] [--restore-state] [--start-cmd <cmd>]
+#   --start-cmd  Cómo volver a arrancar (ej.: 'claw on'); necesario si la unidad es transitoria.
 #
 # Por defecto restaura: paquete oficial + openclaw.json + credenciales. Con --restore-state restaura además el
 # estado completo (sesiones, bases SQLite): solo si algo del estado se dañó, porque pierde lo ocurrido desde la copia.
 set -u
-BK=""; UNIT="openclaw-gw"; SCOPE=system; NOSVC=0; RSTATE=0
+BK=""; UNIT="openclaw-gw"; SCOPE=system; NOSVC=0; RSTATE=0; STARTCMD=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --service) UNIT="$2"; shift;; --system) SCOPE=system;; --user) SCOPE=user;;
+    --service) UNIT="$2"; shift;; --start-cmd) STARTCMD="$2"; shift;; --system) SCOPE=system;; --user) SCOPE=user;;
     --no-service) NOSVC=1;; --restore-state) RSTATE=1;;
     -*) echo "opción desconocida: $1" >&2; exit 2;; *) BK="$1";;
   esac; shift
@@ -43,5 +44,7 @@ for p in whatsapp amazon-bedrock-provider codex duckduckgo-plugin; do
     && say "  ok @openclaw/$p" || say "  AVISO: no pude reinstalar @openclaw/$p (ver $BK/rollback-plugins.log)"
 done
 openclaw config validate >/dev/null 2>&1 && say "config válida" || say "AVISO: la config no valida"
-[ "$NOSVC" = 0 ] && { say "arrancando $UNIT"; ctl start "$UNIT"; }
+if [ "$NOSVC" = 0 ]; then
+  if [ -n "$STARTCMD" ]; then say "arrancando con: $STARTCMD"; eval "$STARTCMD"; else say "arrancando $UNIT"; ctl start "$UNIT"; fi
+fi
 say "LISTO. Tardará lo de siempre en arrancar (los plugins externos vuelven a prepararse)."

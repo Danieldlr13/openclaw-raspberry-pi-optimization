@@ -9,6 +9,8 @@
 #   --no-service  No toca systemd (para pruebas). Tampoco arranca ni para el gateway.
 #   --keep-ui     No apaga el Control UI (por defecto se apaga: ahorra ~200 MiB).
 #   --service     Nombre de la unidad systemd (por defecto: openclaw-gw).
+#   --start-cmd   Comando para volver a arrancar el gateway (ej.: 'claw on'). OBLIGATORIO si la unidad es
+#                 transitoria (creada con systemd-run): al pararla desaparece y `systemctl start` ya no la encuentra.
 #   --system      La unidad es de sistema (usa sudo). Es el valor por defecto.
 #   --user        La unidad es de usuario (systemctl --user).
 #
@@ -17,11 +19,11 @@
 # arrancar -> verificar. Si algo falla antes de instalar, no queda nada cambiado salvo la copia de seguridad.
 set -u
 
-TGZ=""; DRY=0; NOSVC=0; KEEPUI=0; UNIT="openclaw-gw"; SCOPE="system"
+TGZ=""; DRY=0; NOSVC=0; KEEPUI=0; UNIT="openclaw-gw"; SCOPE="system"; STARTCMD=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY=1;; --no-service) NOSVC=1;; --keep-ui) KEEPUI=1;;
-    --service) UNIT="$2"; shift;; --system) SCOPE=system;; --user) SCOPE=user;;
+    --service) UNIT="$2"; shift;; --start-cmd) STARTCMD="$2"; shift;; --system) SCOPE=system;; --user) SCOPE=user;;
     -h|--help) sed -n 2,20p "$0"; exit 0;;
     -*) echo "opción desconocida: $1" >&2; exit 2;;
     *) TGZ="$1";;
@@ -57,6 +59,10 @@ done
 say "el paquete incluye los 4 plugins"
 if [ "$NOSVC" = 0 ]; then
   ctl cat "$UNIT" >/dev/null 2>&1 || fail "no encuentro la unidad systemd '$UNIT' ($SCOPE). Usa --service/--user, o --no-service."
+  if ctl cat "$UNIT" 2>/dev/null | head -1 | grep -q "/run/systemd/transient/"; then
+    TRANSIENT=1; say "la unidad '$UNIT' es TRANSITORIA (creada con systemd-run): desaparece al pararla"
+    [ -n "$STARTCMD" ] || fail "como la unidad es transitoria, indica cómo volver a arrancarla: --start-cmd 'claw on'. No he cambiado nada."
+  else TRANSIENT=0; fi
 fi
 [ "$DRY" = 1 ] && say "MODO SIMULACIÓN: nada se modificará"
 # En simulación los ficheros auxiliares (parche, drop-in) van a un directorio temporal, no a la copia de seguridad.
@@ -126,7 +132,7 @@ fi
 
 # ---------- 8. Arrancar y verificar ----------
 if [ "$NOSVC" = 0 ]; then
-  say "arrancando $UNIT"; run "ctl start '$UNIT'"
+  if [ -n "$STARTCMD" ]; then say "arrancando con: $STARTCMD"; run "$STARTCMD"; else say "arrancando $UNIT"; run "ctl start '$UNIT'"; fi
   PORT="${OPENCLAW_GATEWAY_PORT:-18789}"
   say "esperando /startupz (hasta 20 min; la primera vez compila su cache)"
   OK=""
@@ -137,6 +143,11 @@ if [ "$NOSVC" = 0 ]; then
       sleep 1
     done
     [ -n "$OK" ] && say "gateway listo en ${OK}s" || fail "el gateway no respondió en 20 min. Revisa: journalctl -u $UNIT. Para volver atrás: rollback-lite.sh $BK"
+    MPID="$(ctl show "$UNIT" -p MainPID --value 2>/dev/null)"
+    if [ -n "$MPID" ] && [ "$MPID" != 0 ] && [ -r "/proc/$MPID/environ" ]; then
+      if tr '\0' '\n' < "/proc/$MPID/environ" 2>/dev/null | grep -q '^MALLOC_ARENA_MAX=2$'; then say "las variables de memoria llegaron al proceso"
+      else say "AVISO: las variables del drop-in NO llegaron al proceso (en unidades transitorias puede pasar). Añade al comando systemd-run de tu script: --setenv=MALLOC_ARENA_MAX=2 --setenv=NODE_OPTIONS='$NODE_OPTS' --setenv=OPENCLAW_NO_RESPAWN=1 --setenv=NODE_COMPILE_CACHE=/var/tmp/openclaw-compile-cache"; fi
+    else say "no pude leer el entorno del proceso ($MPID) para verificar las variables (¿necesitas sudo?)"; fi
     say "/readyz: $(curl -s -o /dev/null -m 3 -w '%{http_code}' "http://127.0.0.1:$PORT/readyz") (200 = canales listos; 503 puede ser normal unos segundos)"
   fi
 fi
