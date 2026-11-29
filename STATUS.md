@@ -93,3 +93,15 @@ Reservas (no resueltas):
   Hay que volver a medir tras horas de uso.
 - Sin confirmar en este registro: mensaje real de WhatsApp, respuesta de OpenAI/Codex, fallback a Bedrock.
 - No sé si la "prueba" fue sobre el servicio real o una instancia aparte.
+
+## Medición posterior en la Pi, con WhatsApp ya vinculado (informada por el usuario)
+
+| Hito | Oficial | Lite |
+| --- | --- | --- |
+| Carga de plugins | 279 s | 11 s |
+| Gateway escuchando | 429 s | 60 s |
+| WhatsApp listo | ~518 s | 77 s |
+
+Corrige la tabla anterior: el 77 s de aquel reporte corresponde a "WhatsApp listo", no a "escuchando" (60 s).
+Que WhatsApp quede listo con la sesión ya vinculada indica que la sesión se conservó. Sigue sin confirmarse en este registro
+un mensaje real entrante y respondido, una respuesta de OpenAI/Codex y el fallback a Bedrock.
