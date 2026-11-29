@@ -1,0 +1,37 @@
+name: mem-lab
+# Mide la memoria en reposo del paquete lite con una palanca de configuración a la vez.
+# Reutiliza el .tgz de una ejecución previa de build-lite (no recompila).
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: 'ID de la ejecución de build-lite que contiene el artefacto openclaw-lite-tgz'
+        required: true
+jobs:
+  mem:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [base, update, skills, diag, cron, ui, todo, heap1024]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - uses: actions/download-artifact@v4
+        with:
+          name: openclaw-lite-tgz
+          path: pkg
+          run-id: ${{ inputs.build_run_id }}
+          github-token: ${{ github.token }}
+      - run: bash scripts/pi-lite/ci-memlab.sh pkg/*.tgz "$RUNNER_TEMP/mem" "${{ matrix.variant }}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mem-${{ matrix.variant }}
+          path: |
+            ${{ runner.temp }}/mem/*.csv
+            ${{ runner.temp }}/mem/*.log
+          retention-days: 14
