@@ -15,6 +15,7 @@ FAIL=0; LOG="$OUT/test.log"; PORT=18789; SKIPPED=0
 VERSION="$(tar -xOzf "$LITE" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0,"utf8")).version')"
 say()   { echo "[systemd-test] $*" | tee -a "$LOG"; }
 check() { if eval "$2"; then say "  OK    $1"; else say "  FAIL  $1"; FAIL=$((FAIL+1)); fi; }
+tailonfail() { if [ "$1" != 0 ]; then say "--- last lines of $2:"; tail -25 "$2" | sed "s/^/    /" | tee -a "$LOG"; fi; }
 waitready() { for _ in $(seq 1 300); do [ "$(curl -s -o /dev/null -m 2 -w '%{http_code}' http://127.0.0.1:$PORT/startupz)" = 200 ] && return 0; sleep 1; done; return 1; }
 LITE_FILE="$NPM_CONFIG_PREFIX/lib/node_modules/openclaw/dist/extensions/whatsapp/openclaw.plugin.json"
 export PI_LITE_BACKUPS="$OUT/backups"
@@ -67,12 +68,12 @@ OLD="$(systemctl show $UNIT -p MainPID --value)"
 bash "$SCRIPTS/install.sh" "$LITE" --service $UNIT --system >"$OUT/p1-nostart.log" 2>&1; RC=$?
 check "[p1] without --start-cmd the installer refuses" '[ "$RC" != 0 ]'
 check "[p1] ...and the official gateway keeps running (it was not stopped)" '[ "$(systemctl show $UNIT -p MainPID --value)" = "$OLD" ]'
-bash "$SCRIPTS/install.sh" "$LITE" --service $UNIT --system --start-cmd "bash $LAUNCH on" --disable-ui >"$OUT/p1-install.log" 2>&1; RC=$?
+bash "$SCRIPTS/install.sh" "$LITE" --service $UNIT --system --start-cmd "bash $LAUNCH on" --disable-ui >"$OUT/p1-install.log" 2>&1; RC=$?; tailonfail "$RC" "$OUT/p1-install.log"
 check "[p1] install.sh finished OK" '[ "$RC" = 0 ]'
 after_install_checks $UNIT --system "$OLD"
 check "[p1] Control UI disabled (GET / = 404)" '[ "$(curl -s -o /dev/null -m 3 -w "%{http_code}" http://127.0.0.1:$PORT/)" = 404 ]'
 BK1="$(ls -d "$PI_LITE_BACKUPS"/* | tail -1)"
-bash "$SCRIPTS/rollback.sh" "$BK1" --start-cmd "bash $LAUNCH on" >"$OUT/p1-rollback.log" 2>&1; RC=$?
+bash "$SCRIPTS/rollback.sh" "$BK1" --start-cmd "bash $LAUNCH on" >"$OUT/p1-rollback.log" 2>&1; RC=$?; tailonfail "$RC" "$OUT/p1-rollback.log"
 check "[p1] rollback finished OK" '[ "$RC" = 0 ]'
 check "[p1] official gateway is active again" 'waitready'
 check "[p1] the official package is back" '[ ! -f "$LITE_FILE" ]'
@@ -96,11 +97,11 @@ UEOF
 sudo systemctl daemon-reload; sudo systemctl start $UNIT
 check "[p2] persistent unit starts" 'waitready'
 OLD="$(systemctl show $UNIT -p MainPID --value)"
-bash "$SCRIPTS/install.sh" "$LITE" --service $UNIT --system >"$OUT/p2-install.log" 2>&1; RC=$?
+bash "$SCRIPTS/install.sh" "$LITE" --service $UNIT --system >"$OUT/p2-install.log" 2>&1; RC=$?; tailonfail "$RC" "$OUT/p2-install.log"
 check "[p2] install.sh finished OK (no --start-cmd needed)" '[ "$RC" = 0 ]'
 after_install_checks $UNIT --system "$OLD"
 BK2="$(ls -d "$PI_LITE_BACKUPS"/* | tail -1)"
-bash "$SCRIPTS/rollback.sh" "$BK2" >"$OUT/p2-rollback.log" 2>&1; RC=$?
+bash "$SCRIPTS/rollback.sh" "$BK2" >"$OUT/p2-rollback.log" 2>&1; RC=$?; tailonfail "$RC" "$OUT/p2-rollback.log"
 check "[p2] rollback finished OK" '[ "$RC" = 0 ]'
 check "[p2] official gateway is active again" 'waitready'
 check "[p2] the official package is back" '[ ! -f "$LITE_FILE" ]'
@@ -128,13 +129,14 @@ UEOF
   OLD="$(systemctl --user show $UNIT -p MainPID --value)"
   # The installer finds the standard user unit by itself (no --service needed). HOME must be the real one so the
   # drop-in lands where the user manager looks for it; the state dir is passed through OPENCLAW_STATE_DIR.
-  HOME="$REAL_HOME" bash "$SCRIPTS/install.sh" "$LITE" >"$OUT/p3-install.log" 2>&1; RC=$?
+  HOME="$REAL_HOME" bash "$SCRIPTS/install.sh" "$LITE" >"$OUT/p3-install.log" 2>&1; RC=$?; tailonfail "$RC" "$OUT/p3-install.log"
   check "[p3] install.sh finished OK with auto-detected unit" '[ "$RC" = 0 ] && grep -q "standard user unit" "$OUT/p3-install.log"'
   after_install_checks $UNIT --user "$OLD"
-  BK3="$(ls -d "$REAL_HOME"/pi-lite-backups/* 2>/dev/null | tail -1)"
-  HOME="$REAL_HOME" bash "$SCRIPTS/rollback.sh" "$BK3" >"$OUT/p3-rollback.log" 2>&1; RC=$?
+  BK3="$(ls -d "$PI_LITE_BACKUPS"/* 2>/dev/null | tail -1)"; say "  phase 3 backup: ${BK3:-<NOT FOUND>}"
+  HOME="$REAL_HOME" bash "$SCRIPTS/rollback.sh" "$BK3" >"$OUT/p3-rollback.log" 2>&1; RC=$?; tailonfail "$RC" "$OUT/p3-rollback.log"
   check "[p3] rollback finished OK" '[ "$RC" = 0 ]'
   check "[p3] official gateway is active again" 'waitready'
+  check "[p3] the official package is back" '[ ! -f "$LITE_FILE" ]'
   systemctl --user stop $UNIT; rm -f "$REAL_HOME/.config/systemd/user/$UNIT.service"; systemctl --user daemon-reload
 fi
 
