@@ -91,3 +91,39 @@ jobs:
           path: out/build.log
           if-no-files-found: ignore
           retention-days: 14
+
+  smoke:
+    # Prueba el paquete en dos escenarios y mide la preparación por plugin:
+    #   A) lite solo
+    #   B) lite + los 4 plugins instalados como EXTERNOS (reproduce la Pi actual): ¿cuál gana?
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [A-lite-solo, B-lite-con-externos]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - uses: actions/download-artifact@v4
+        with:
+          name: openclaw-lite-tgz
+          path: pkg
+      - name: Prueba
+        run: |
+          ls -la pkg
+          MODE=""
+          [ "${{ matrix.scenario }}" = "B-lite-con-externos" ] && MODE="--pre-externos"
+          bash scripts/pi-lite/ci-smoke.sh pkg/*.tgz "$RUNNER_TEMP/smoke" $MODE
+      - name: Subir resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-${{ matrix.scenario }}
+          path: |
+            ${{ runner.temp }}/smoke/*.log
+            ${{ runner.temp }}/smoke/*.txt
+          retention-days: 14
