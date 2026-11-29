@@ -23,7 +23,7 @@ cat >"$OPENCLAW_STATE_DIR/openclaw.json" <<'JSON'
     "amazon-bedrock": { "enabled": true, "config": { "discovery": { "enabled": false } } } } } }
 JSON
 for p in whatsapp amazon-bedrock-provider codex duckduckgo-plugin; do
-  openclaw plugins install "npm:@openclaw/$p" --acknowledge-install-policy-warning >>"$OUT/ext-install.log" 2>&1 && say "  plugin externo ok: $p" || say "  FALLO plugin externo: $p"
+  openclaw plugins install "npm:@openclaw/$p@2026.11.10" --acknowledge-install-policy-warning >>"$OUT/ext-install.log" 2>&1 && say "  plugin externo ok: $p" || say "  FALLO plugin externo: $p"
 done
 openclaw config validate >/dev/null 2>&1; say "config inicial valida: exit=$?"
 H_CFG0="$(sha256sum "$OPENCLAW_STATE_DIR/openclaw.json" | cut -c1-16)"; H_CRED0="$(hashdir "$OPENCLAW_STATE_DIR/credentials")"

@@ -50,13 +50,12 @@ case "$CUR" in *2026.11.10*) ;; *) fail "este paquete es 2026.11.10 y tu versió
 [ -f "$STATE/openclaw.json" ] || say "AVISO: no hay $STATE/openclaw.json (config en otra ruta: $(openclaw config file 2>/dev/null))"
 FREE_MB=$(df -Pm "$HOME" | awk 'NR==2{print $4}'); [ "$FREE_MB" -ge 1500 ] || fail "poco espacio libre en $HOME: ${FREE_MB} MiB (hacen falta ~1500)"
 openclaw config validate >/dev/null 2>&1 || fail "tu config actual NO valida (openclaw config validate). Arréglalo antes: no quiero instalar sobre una config rota."
-tar -tzf "$TGZ" >/dev/null 2>&1 || fail "el .tgz no se puede leer (¿descarga incompleta?)"
+TGZ_LIST="$(tar -tzf "$TGZ" 2>/dev/null)" || fail "el .tgz no se puede leer (¿descarga incompleta?)"
 for id in whatsapp amazon-bedrock codex duckduckgo; do
-  tar -tzf "$TGZ" | grep -q "^package/dist/extensions/$id/openclaw.plugin.json$" || fail "el paquete no incluye el plugin '$id'"
+  grep -q "^package/dist/extensions/$id/openclaw.plugin.json$" <<<"$TGZ_LIST" || fail "el paquete no incluye el plugin '$id'"
 done
 say "el paquete incluye los 4 plugins"
 if [ "$NOSVC" = 0 ]; then
-  ctl status "$UNIT" >/dev/null 2>&1; [ $? -le 4 ] || true
   ctl cat "$UNIT" >/dev/null 2>&1 || fail "no encuentro la unidad systemd '$UNIT' ($SCOPE). Usa --service/--user, o --no-service."
 fi
 [ "$DRY" = 1 ] && say "MODO SIMULACIÓN: nada se modificará"
@@ -143,6 +142,10 @@ if [ "$NOSVC" = 0 ]; then
 fi
 
 [ -n "$SCRATCH" ] && rm -rf "$SCRATCH"
-say "LISTO. Copia de seguridad: $BK"
-say "Para volver atrás:  $HERE/rollback-lite.sh '$BK' --service $UNIT --$SCOPE"
-say "Comprueba que WhatsApp recibe y responde un mensaje de prueba."
+if [ "$DRY" = 1 ]; then
+  say "SIMULACIÓN TERMINADA: no se cambió nada. Para instalar de verdad, quita --dry-run."
+else
+  say "LISTO. Copia de seguridad: $BK"
+  say "Para volver atrás:  $HERE/rollback-lite.sh '$BK' --service $UNIT --$SCOPE"
+  say "Comprueba que WhatsApp recibe y responde un mensaje de prueba."
+fi

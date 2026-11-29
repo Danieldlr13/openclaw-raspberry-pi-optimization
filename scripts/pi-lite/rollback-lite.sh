@@ -39,7 +39,7 @@ fi
 
 say "reinstalando los plugins externos que tenías (el paquete oficial no los incluye)"
 for p in whatsapp amazon-bedrock-provider codex duckduckgo-plugin; do
-  openclaw plugins install "npm:@openclaw/$p" --acknowledge-install-policy-warning >> "$BK/rollback-plugins.log" 2>&1 \
+  openclaw plugins install "npm:@openclaw/$p@2026.11.10" --acknowledge-install-policy-warning >> "$BK/rollback-plugins.log" 2>&1 \
     && say "  ok @openclaw/$p" || say "  AVISO: no pude reinstalar @openclaw/$p (ver $BK/rollback-plugins.log)"
 done
 openclaw config validate >/dev/null 2>&1 && say "config válida" || say "AVISO: la config no valida"
