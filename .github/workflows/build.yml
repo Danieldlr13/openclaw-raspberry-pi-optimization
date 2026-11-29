@@ -1,0 +1,156 @@
+name: build
+# Builds an OpenClaw package that BUNDLES the whatsapp, amazon-bedrock, codex and duckduckgo plugins, using OpenClaw's own
+# supported `--bundle-plugin` packaging. It does not patch OpenClaw's code. Then it tests install/rollback against real
+# systemd units. Run it manually (Actions tab -> build -> Run workflow). The result is a workflow ARTIFACT that you download
+# and copy to your Pi; this project does not publish binaries (see docs/TRUST-AND-SECURITY.md).
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: 'OpenClaw release tag to build (this project was only tested with v2026.11.10)'
+        required: true
+        default: 'v2026.11.10'
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.22.3'
+      - name: Syntax of every script
+        run: |
+          set -e
+          for f in $(git ls-files '*.sh'); do bash -n "$f" && echo "bash -n OK: $f"; done
+          for f in $(git ls-files '*.mjs'); do node --check "$f" && echo "node --check OK: $f"; done
+      - name: shellcheck (errors fail the job; warnings are only listed)
+        run: |
+          shellcheck --version
+          git ls-files '*.sh' | xargs shellcheck -S error
+          echo "---- warnings (informational) ----"
+          git ls-files '*.sh' | xargs shellcheck -S warning || true
+
+  build:
+    needs: lint
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 170
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      OPENCLAW_TSDOWN_MAX_OLD_SPACE_MB: '5632'
+      OPENCLAW_DOCKER_PACKAGE_BUILD_TIMEOUT_MS: '7200000'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: openclaw/openclaw
+          ref: ${{ inputs.upstream_tag }}
+          path: upstream
+          fetch-depth: 1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.22.3'
+      - name: Environment
+        run: |
+          uname -m; nproc; free -m; df -h / | tail -1; node --version; npm --version
+          cd upstream && git log --oneline -1
+      - name: pnpm
+        working-directory: upstream
+        run: |
+          corepack enable || true
+          if ! pnpm --version; then npm install -g pnpm@12.15.0; fi
+          pnpm --version
+      - name: pnpm install
+        working-directory: upstream
+        run: pnpm install --frozen-lockfile
+      - name: Package with the plugins bundled
+        id: pack
+        working-directory: upstream
+        run: |
+          set -o pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          NAME="openclaw-${VERSION}-lite-linux-arm64.tgz"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          node scripts/package-openclaw-for-docker.mjs \
+            --bundle-plugin whatsapp --bundle-plugin amazon-bedrock \
+            --bundle-plugin codex --bundle-plugin duckduckgo \
+            --pnpm-pack \
+            --output-dir "$GITHUB_WORKSPACE/out" \
+            --output-name "$NAME" \
+            > "$GITHUB_WORKSPACE/out/tgz-path.txt" 2> >(tee "$GITHUB_WORKSPACE/out/build.log" >&2)
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+      - name: Checksums and summary
+        run: |
+          cd out && sha256sum -- *.tgz | tee SHA256SUMS
+          {
+            echo "### Lite package"; echo '```'; ls -la -- *.tgz; cat SHA256SUMS; echo '```'
+            echo "Upstream: \`${{ inputs.upstream_tag }}\` — $(git -C ../upstream rev-parse HEAD)"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Build provenance attestation (public repositories only)
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: out/${{ steps.pack.outputs.name }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: openclaw-lite-tgz
+          path: |
+            out/*.tgz
+            out/SHA256SUMS
+          retention-days: 30
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: build-log
+          path: out/build.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  upgrade-test:
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.22.3'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: openclaw-lite-tgz
+          path: pkg
+      - run: bash scripts/ci/upgrade-test.sh pkg/*.tgz "$RUNNER_TEMP/upg"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: upgrade-test-logs
+          path: ${{ runner.temp }}/upg/*.log
+          retention-days: 14
+
+  systemd-test:
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.22.3'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: openclaw-lite-tgz
+          path: pkg
+      - run: bash scripts/ci/systemd-test.sh pkg/*.tgz "$RUNNER_TEMP/sd"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: systemd-test-logs
+          path: ${{ runner.temp }}/sd/*.log
+          retention-days: 14
