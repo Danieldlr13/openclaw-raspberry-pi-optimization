@@ -48,13 +48,15 @@ for i in $(seq 1 300); do
 done
 say "startupz 200 tras ${READY:-NO}s"
 
-echo "variante,t_s,rss_mib,pico_mib,threads,anon_mib" >"$OUT/series.csv"
+echo "variante,t_s,rss_mib,pico_mib,threads,anon_mib,cpu_s" >"$OUT/series.csv"
 snap() {
-  local rss hwm thr anon
+  local rss hwm thr anon cpu
+  # CPU acumulada (usuario+sistema) de TODOS los hilos del proceso, en segundos: campos 14 y 15 de /proc/PID/stat.
+  cpu=$(awk '{printf "%d", ($14+$15)/100}' /proc/$PID/stat 2>/dev/null || echo 0)
   rss=$(awk '/^VmRSS:/{print int($2/1024)}' /proc/$PID/status); hwm=$(awk '/^VmHWM:/{print int($2/1024)}' /proc/$PID/status)
   thr=$(ls /proc/$PID/task | wc -l); anon=$(awk '/^Anonymous:/{s+=$2} END{print int(s/1024)}' /proc/$PID/smaps_rollup 2>/dev/null || echo 0)
-  say "t+$1s RSS=${rss}MiB pico=${hwm}MiB threads=${thr} anon=${anon}MiB"
-  echo "$VARIANT,$1,$rss,$hwm,$thr,$anon" >>"$OUT/series.csv"
+  say "t+$1s RSS=${rss}MiB pico=${hwm}MiB threads=${thr} anon=${anon}MiB cpu=${cpu}s"
+  echo "$VARIANT,$1,$rss,$hwm,$thr,$anon,$cpu" >>"$OUT/series.csv"
 }
 prev=0
 for t in 5 30 90 180 300 600; do sleep $((t-prev)); prev=$t; kill -0 $PID 2>/dev/null || { say "murió en t+$t"; break; }; snap $t; done

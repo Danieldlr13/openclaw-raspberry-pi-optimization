@@ -18,7 +18,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [base, defaultinstall, ui, arena2, semi4, ui+arena2, ui+semi4, ui+arena2+semi4]
+        variant: [base, semi4, ui+arena2+semi4]
+        rep: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,7 +35,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mem-${{ strategy.job-index }}
+          name: mem-${{ strategy.job-index }}-rep${{ matrix.rep }}
           path: |
             ${{ runner.temp }}/mem/*.csv
             ${{ runner.temp }}/mem/*.log
