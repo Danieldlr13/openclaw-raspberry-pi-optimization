@@ -4,6 +4,7 @@ name: build-lite
 on:
   push:
     branches: ['build/**']
+    paths-ignore: ['STATUS.md', '**/*.md']
   workflow_dispatch:
 
 env:
@@ -102,7 +103,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [A-lite-solo, B-lite-con-externos]
+        scenario: [A-lite-solo, B-lite-con-externos, C-externos-y-doctor]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -117,6 +118,7 @@ jobs:
           ls -la pkg
           MODE=""
           [ "${{ matrix.scenario }}" = "B-lite-con-externos" ] && MODE="--pre-externos"
+          [ "${{ matrix.scenario }}" = "C-externos-y-doctor" ] && MODE="--pre-externos-y-doctor"
           bash scripts/pi-lite/ci-smoke.sh pkg/*.tgz "$RUNNER_TEMP/smoke" $MODE
       - name: Subir resultados
         if: always()

@@ -20,6 +20,11 @@ export PATH="$PREFIX/bin:$PATH"
 say "openclaw --version: $(openclaw --version 2>&1 | head -1)"
 
 mkdir -p "$OPENCLAW_STATE_DIR"
+# Sesión de WhatsApp SIMULADA: solo sirve para comprobar que ningún paso la borra ni la modifica.
+CRED_DIR="$OPENCLAW_STATE_DIR/credentials/whatsapp/default"
+mkdir -p "$CRED_DIR"
+echo '{"noiseKey":"fake","registrationId":1234}' >"$CRED_DIR/creds.json"
+echo '{"fake":"session-key"}' >"$CRED_DIR/session-1.json"
 cat >"$OPENCLAW_STATE_DIR/openclaw.json" <<'JSON'
 { "gateway": { "mode": "local", "bind": "loopback", "auth": { "mode": "token", "token": "ci-smoke-token" } },
   "channels": { "whatsapp": { "enabled": true } },
@@ -28,13 +33,37 @@ cat >"$OPENCLAW_STATE_DIR/openclaw.json" <<'JSON'
       "codex": { "enabled": true }, "amazon-bedrock": { "enabled": true, "config": { "discovery": { "enabled": false } } } } } }
 JSON
 
-if [ "$MODE" = "--pre-externos" ]; then
+if [ "$MODE" = "--pre-externos" ] || [ "$MODE" = "--pre-externos-y-doctor" ]; then
   say "reproduciendo la Pi: instalando plugins como externos desde npm"
   for p in whatsapp amazon-bedrock-provider codex duckduckgo-plugin; do
     say "  plugins install npm:@openclaw/$p"
     timeout 900 openclaw plugins install "npm:@openclaw/$p" --acknowledge-install-policy-warning >>"$OUT/plugins-install.log" 2>&1 \
       && say "    ok" || say "    FALLO (ver plugins-install.log)"
   done
+fi
+
+say "bundledDist declarado en el paquete instalado:"
+for id in whatsapp amazon-bedrock codex duckduckgo; do
+  f="$PREFIX/lib/node_modules/openclaw/dist/extensions/$id/package.json"
+  [ -f "$f" ] && say "  $id: bundledDist=$(node -e 'const p=require(process.argv[1]);console.log(JSON.stringify(p.openclaw?.build?.bundledDist))' "$f")" || say "  $id: NO está en dist/extensions"
+done
+CRED_BEFORE="$(cd "$OPENCLAW_STATE_DIR/credentials" && find . -type f -exec sha256sum {} + | sort | sha256sum | cut -c1-16)"
+CFG_BEFORE_WA="$(node -e 'const c=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log(JSON.stringify([c.channels?.whatsapp, c.plugins?.entries?.whatsapp?.enabled]))' "$OPENCLAW_STATE_DIR/openclaw.json")"
+say "huella de credenciales antes: $CRED_BEFORE"
+
+if [ "$MODE" = "--pre-externos-y-doctor" ]; then
+  say "== doctor (sin --fix): diagnóstico =="
+  timeout 600 openclaw doctor --non-interactive >"$OUT/doctor-diagnose.log" 2>&1; say "  exit=$?"
+  grep -i -E "shadow|stale|bundled|managed npm|external" "$OUT/doctor-diagnose.log" | cut -c1-240 | head -12
+  say "== doctor --fix --non-interactive =="
+  timeout 900 openclaw doctor --fix --non-interactive >"$OUT/doctor-fix.log" 2>&1; say "  exit=$?"
+  grep -i -E "shadow|stale|bundled|managed|removed|repair|whatsapp|error" "$OUT/doctor-fix.log" | cut -c1-240 | head -20
+  say "plugins externos que quedan: $(ls "$OPENCLAW_STATE_DIR/npm/projects" 2>/dev/null | tr '\n' ' ')"
+  CRED_AFTER="$(cd "$OPENCLAW_STATE_DIR/credentials" && find . -type f -exec sha256sum {} + | sort | sha256sum | cut -c1-16)"
+  say "huella de credenciales después: $CRED_AFTER  $([ "$CRED_BEFORE" = "$CRED_AFTER" ] && echo IGUALES || echo '*** CAMBIARON ***')"
+  CFG_AFTER_WA="$(node -e 'const c=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log(JSON.stringify([c.channels?.whatsapp, c.plugins?.entries?.whatsapp?.enabled]))' "$OPENCLAW_STATE_DIR/openclaw.json")"
+  say "config whatsapp antes:   $CFG_BEFORE_WA"
+  say "config whatsapp después: $CFG_AFTER_WA  $([ "$CFG_BEFORE_WA" = "$CFG_AFTER_WA" ] && echo IGUAL || echo '*** CAMBIÓ ***')"
 fi
 
 say "validando config"; openclaw config validate >"$OUT/config-validate.log" 2>&1; say "  exit=$?"
