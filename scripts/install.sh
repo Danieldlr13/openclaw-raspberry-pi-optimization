@@ -21,7 +21,7 @@
 # If a check fails before the stop, nothing has changed except (possibly) the backup directory.
 set -u
 
-TGZ=""; DRY=0; NOSVC=0; DISABLE_UI=0; UNIT=""; SCOPE="system"; STARTCMD=""; TRANSIENT=0
+TGZ=""; DRY=0; NOSVC=0; DISABLE_UI=0; UNIT=""; SCOPE="system"; STARTCMD=""
 usage() { sed -n '2,/^set -u/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; }
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -85,7 +85,7 @@ if [ "$NOSVC" = 0 ]; then
   { [ "$DRY" = 1 ] || [ "$SCOPE" = user ] || sudo -n true 2>/dev/null; } || fail "'sudo' asks for a password or is unavailable for '$(id -un)'; it is needed to stop/start a system unit. Nothing changed."
   ctl cat "$UNIT" >/dev/null 2>&1 || fail "systemd unit '$UNIT' ($SCOPE scope) not found. Check --service/--system/--user, or use --no-service."
   if ctl cat "$UNIT" 2>/dev/null | head -1 | grep -q "/run/systemd/transient/"; then
-    TRANSIENT=1; say "unit '$UNIT' is TRANSIENT (created with systemd-run): it disappears when stopped"
+    say "unit '$UNIT' is TRANSIENT (created with systemd-run): it disappears when stopped"
     [ -n "$STARTCMD" ] || fail "because the unit is transient you must say how to start it again: --start-cmd 'COMMAND'. Nothing changed."
   fi
   if [ -n "$STARTCMD" ] && ! command -v "${STARTCMD%% *}" >/dev/null 2>&1; then fail "start command '${STARTCMD%% *}' is not in this user's PATH. Nothing changed."; fi
