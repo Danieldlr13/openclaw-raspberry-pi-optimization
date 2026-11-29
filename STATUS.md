@@ -76,3 +76,20 @@ Reproduce la Pi: oficial + plugins externos corriendo como unidad transitoria (`
 - **Un drop-in en `/etc/systemd/system/<unidad>.service.d/` sí aplica a una unidad transitoria**: `MALLOC_ARENA_MAX`,
   `NODE_OPTIONS` y `OPENCLAW_NO_RESPAWN` llegaron al proceso. No hace falta editar `claw` (`patch-claw.sh` queda como alternativa).
 - `rollback-lite.sh` restaura el oficial y retira el drop-in.
+
+## Resultado en la Pi real (informado por el usuario, medido por su agente; sin acceso mío a los logs)
+
+| Métrica | Oficial (medido antes) | Lite (informado) |
+| --- | --- | --- |
+| Hasta "escuchando" | 429 s | 77 s |
+| Carga de plugins (`plugins.runtime-post-bind`) | 279 s | 9 s |
+| Preparación de módulo whatsapp / bedrock / codex | 185 / 263 / 60 s | < 0,01 s |
+| Memoria del gateway | ~2,0 GB | ~1,37 GB |
+
+Confirma la hipótesis: los 4 plugins externos eran el cuello de botella y el lite lo elimina.
+
+Reservas (no resueltas):
+- La memoria no es una comparación limpia: ~2,0 GB era un proceso con días de uso real; ~1,37 GB se midió justo tras arrancar.
+  Hay que volver a medir tras horas de uso.
+- Sin confirmar en este registro: mensaje real de WhatsApp, respuesta de OpenAI/Codex, fallback a Bedrock.
+- No sé si la "prueba" fue sobre el servicio real o una instancia aparte.
