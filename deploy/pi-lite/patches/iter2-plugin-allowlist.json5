@@ -1,0 +1,5 @@
+{
+  "plugins": {
+    "allow": ["whatsapp", "openai", "amazon-bedrock", "codex", "memory-core", "duckduckgo"]
+  }
+}

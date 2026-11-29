@@ -1,0 +1,11 @@
+{
+  "plugins": {
+    "entries": {
+      "amazon-bedrock": {
+        "config": {
+          "discovery": { "enabled": false }
+        }
+      }
+    }
+  }
+}
