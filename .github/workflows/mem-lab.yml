@@ -7,6 +7,10 @@ on:
       build_run_id:
         description: 'ID de la ejecución de build-lite que contiene el artefacto openclaw-lite-tgz'
         required: true
+permissions:
+  contents: read
+  actions: read
+
 jobs:
   mem:
     runs-on: ubuntu-24.04-arm
