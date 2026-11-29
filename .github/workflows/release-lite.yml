@@ -1,0 +1,39 @@
+name: release-lite
+# Publica como GitHub Release el .tgz construido por build-lite + los scripts de instalación + sumas SHA256.
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: 'ID de la ejecución de build-lite con el artefacto openclaw-lite-tgz'
+        required: true
+      tag:
+        description: 'Etiqueta de la release (ej. lite-2026.11.10-1)'
+        required: true
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: openclaw-lite-tgz
+          path: pkg
+          run-id: ${{ inputs.build_run_id }}
+          github-token: ${{ github.token }}
+      - name: Empaquetar scripts y sumas
+        run: |
+          set -e
+          tar -czf pkg/openclaw-lite-scripts.tgz scripts/pi-lite deploy/pi-lite
+          (cd pkg && sha256sum *.tgz > SHA256SUMS && cat SHA256SUMS && ls -la)
+      - name: Crear release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ inputs.tag }}" pkg/*.tgz pkg/SHA256SUMS \
+            --repo "${{ github.repository }}" \
+            --title "OpenClaw 2026.11.10 lite (${{ inputs.tag }})" \
+            --notes "OpenClaw v2026.11.10 con whatsapp, amazon-bedrock, codex y duckduckgo incluidos en el paquete. Probado en CI aarch64 (instalación, rollback, unidad transitoria). NO probado con cuentas reales de WhatsApp/Codex/Bedrock. Instalar solo con scripts/pi-lite/install-lite.sh (hace copia de seguridad y tiene rollback)."

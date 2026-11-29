@@ -50,6 +50,16 @@ case "$CUR" in *2026.11.10*) ;; *) fail "este paquete es 2026.11.10 y tu versió
 [ "$(uname -m)" = aarch64 ] || say "AVISO: la arquitectura no es aarch64"
 [ -d "$STATE" ] || fail "no existe el directorio de estado $STATE"
 [ -f "$STATE/openclaw.json" ] || say "AVISO: no hay $STATE/openclaw.json (config en otra ruta: $(openclaw config file 2>/dev/null))"
+# Permisos: si esto falla DESPUÉS de parar el gateway, el asistente queda caído. Se comprueba aquí, antes de tocar nada.
+NPM_LIB="$(npm prefix -g 2>/dev/null)/lib/node_modules"
+[ -d "$NPM_LIB" ] && [ -w "$NPM_LIB" ] || fail "el usuario '$(id -un)' no puede escribir en $NPM_LIB (donde vive el paquete openclaw). Ejecuta el script con el usuario dueño de esa carpeta (p. ej. el usuario del servicio). No he cambiado nada."
+[ -w "$STATE" ] || fail "el usuario '$(id -un)' no puede escribir en el estado $STATE. No he cambiado nada."
+CONFIG_PATH_CHECK="$(openclaw config file 2>/dev/null | tail -1)"
+[ -n "$CONFIG_PATH_CHECK" ] && [ -w "$CONFIG_PATH_CHECK" ] || fail "no puedo escribir la config ($CONFIG_PATH_CHECK). No he cambiado nada."
+if [ "$NOSVC" = 0 ] && [ "$DRY" = 0 ]; then
+  sudo -n true 2>/dev/null || fail "'sudo' pide contraseña o no está disponible para '$(id -un)'; hace falta para parar/arrancar el servicio. No he cambiado nada."
+fi
+[ -n "$STARTCMD" ] && ! command -v "${STARTCMD%% *}" >/dev/null 2>&1 && fail "el comando de arranque '${STARTCMD%% *}' no existe en el PATH de este usuario. No he cambiado nada."
 FREE_MB=$(df -Pm "$HOME" | awk 'NR==2{print $4}'); [ "$FREE_MB" -ge 1500 ] || fail "poco espacio libre en $HOME: ${FREE_MB} MiB (hacen falta ~1500)"
 openclaw config validate >/dev/null 2>&1 || fail "tu config actual NO valida (openclaw config validate). Arréglalo antes: no quiero instalar sobre una config rota."
 TGZ_LIST="$(tar -tzf "$TGZ" 2>/dev/null)" || fail "el .tgz no se puede leer (¿descarga incompleta?)"
