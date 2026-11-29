@@ -110,16 +110,28 @@ if (phases.length > 0) {
   say("");
   say(`Última fase registrada: ${lastPhase.name} a los ${fmtMs(lastPhase.totalMs)}`);
 
-  // Carga de módulos por plugin (el proyecto la registra sola cuando supera 250 ms).
-  const perPlugin = phases
-    .filter((p) => p.name.startsWith("plugins.gateway-load.plugin."))
-    .sort((a, b) => b.durationMs - a.durationMs);
-  if (perPlugin.length > 0) {
-    say("");
-    say("== Carga por plugin (≥250 ms, o todos si OPENCLAW_GATEWAY_STARTUP_TRACE=1) ==");
-    for (const p of perPlugin.slice(0, 20)) {
-      say(`  ${fmtMs(p.durationMs).padStart(8)}  ${p.name.replace("plugins.gateway-load.plugin.", "")}`);
-    }
+}
+
+// Carga por plugin. Formato real (src/gateway/server-startup-trace.ts:264 + src/plugins/loader-shared.ts):
+//   startup trace: plugins.gateway-load.plugin.<id> loadMs=.. modulePreparationMs=.. registerMs=.. loadAndRegisterMs=.. ...
+// No lleva "Nms total=", por eso no lo recoge la regex de fases.
+const pluginLoads = [];
+for (const line of lines) {
+  const id = /plugins\.gateway-load\.plugin\.([^\s]+)/.exec(line)?.[1];
+  if (!id || !/modulePreparationMs=/.test(line)) continue;
+  pluginLoads.push({
+    id,
+    prepMs: num(line, "modulePreparationMs"),
+    loadMs: num(line, "loadMs"),
+    registerMs: num(line, "registerMs"),
+    totalMs: num(line, "loadAndRegisterMs"),
+  });
+}
+if (pluginLoads.length > 0) {
+  say("");
+  say("== Carga por plugin: preparación del módulo / carga total (ms), de mayor a menor preparación ==");
+  for (const p of pluginLoads.sort((a, b) => (b.prepMs ?? 0) - (a.prepMs ?? 0)).slice(0, 20)) {
+    say(`  prep ${fmtMs(p.prepMs ?? 0).padStart(8)}   total ${fmtMs(p.totalMs ?? p.loadMs ?? 0).padStart(8)}   ${p.id}`);
   }
 }
 

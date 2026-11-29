@@ -1,0 +1,52 @@
+name: smoke-lite
+# Prueba el paquete lite en dos escenarios y mide la preparación por plugin:
+#   A) lite solo
+#   B) lite + los 4 plugins instalados como EXTERNOS (reproduce la Pi actual): ¿cuál gana?
+# Se lanza a mano indicando el id de la ejecución de build-lite, o corre tras ella.
+on:
+  workflow_run:
+    workflows: [build-lite]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: 'ID de la ejecución de build-lite de la que tomar el .tgz'
+        required: true
+
+jobs:
+  smoke:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [A-lite-solo, B-lite-con-externos]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - uses: actions/download-artifact@v4
+        with:
+          name: openclaw-lite-tgz
+          path: pkg
+          run-id: ${{ github.event.workflow_run.id || inputs.build_run_id }}
+          github-token: ${{ github.token }}
+      - name: Prueba
+        run: |
+          ls -la pkg
+          MODE=""
+          [ "${{ matrix.scenario }}" = "B-lite-con-externos" ] && MODE="--pre-externos"
+          bash scripts/pi-lite/ci-smoke.sh pkg/*.tgz "$RUNNER_TEMP/smoke" $MODE
+      - name: Subir resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-${{ matrix.scenario }}
+          path: |
+            ${{ runner.temp }}/smoke/*.log
+            ${{ runner.temp }}/smoke/*.txt
+          retention-days: 14
