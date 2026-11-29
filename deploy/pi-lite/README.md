@@ -77,6 +77,31 @@ Opción "lite" (no construida): empaquetar esos cuatro plugins dentro de `dist/`
 `bundledDist: false`, quitar sus exclusiones en `package.json` y comprobar que sus dependencias (Baileys, AWS SDK,
 `@openai/codex`) quedan resolubles. Hay que **compilar y medir** para saber si funciona; aquí no se puede compilar.
 
+### Camino oficial para incluir esos plugins en el paquete (verificado leyendo el código de v2026.11.10)
+
+OpenClaw ya soporta empaquetar plugins externos dentro de la instalación:
+
+- `scripts/package-openclaw-for-docker.mjs --bundle-plugin <id> ...` construye el paquete y deja el runtime de los
+  plugins elegidos en `dist/extensions/<id>`, con sus dependencias y parches (`docs/install/docker.md`,
+  "Source-built images with selected plugins"; `scripts/package-openclaw-for-docker.mts`).
+- `scripts/lib/package-bundled-plugins.mts:36-41`: `--bundle-plugin` **exige** un plugin excluido del paquete
+  principal. Es exactamente nuestro caso: `whatsapp`, `amazon-bedrock`, `codex` y `duckduckgo`.
+- También existe `OPENCLAW_EXTENSIONS=<ids>` para construir imágenes Docker con esa selección.
+
+Eso significa que la versión lite **no requiere inventar un empaquetado**: es una opción soportada.
+
+Riesgos abiertos (no verificados):
+
+1. Los plugins ya están instalados como externos en `~/.openclaw/npm/projects/` y tienen registros de instalación.
+   No sé qué pasa si el mismo id existe también como incluido en el paquete (conflicto, o cuál gana).
+2. `openclaw update` reinstalaría el paquete oficial y desharía la versión lite. Hay que desactivar las
+   actualizaciones automáticas (`update.checkOnStart: false`, parche `iter4`).
+3. Que "incluido" elimine de verdad los 57 s fijos y los ~30 ms por archivo es una inferencia a partir de
+   `openai` (0,5 ms). Se comprueba midiendo `modulePreparationMs` en el paquete construido.
+4. Coste de compilar y tiempo de Actions: sin estimar.
+
+Regla: nada se instala en la Pi hasta que el paquete construido pase estas comprobaciones en CI (ARM64).
+
 Servicio: unidad de **sistema** `openclaw-gw`, proceso con el usuario `openclaw` (no la unidad de usuario
 estándar). Ver el drop-in en `systemd/pi-lite.conf`.
 
