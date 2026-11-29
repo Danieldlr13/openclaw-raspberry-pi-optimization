@@ -26,7 +26,8 @@ This is one user on one Pi. Your mileage will vary.
 | --- | --- |
 | Build, install, start and rollback on ARM64 (transient, ordinary and user systemd units), with simulated credentials | automated in CI |
 | WhatsApp working after the install | **tested by the author on his own Pi** (self-reported; not independently verified) |
-| OpenAI/Codex replies and the Bedrock fallback after the install | **not confirmed** |
+| OpenAI model replies after the install (the author uses a ChatGPT/Codex login) | **tested by the author on his own Pi** (self-reported) |
+| The Bedrock fallback after the install | **not confirmed** |
 
 ## Why it is slow, in three sentences
 OpenClaw ships `whatsapp`, `amazon-bedrock`, `codex` and `duckduckgo` as separate npm packages instead of inside the main
@@ -50,7 +51,7 @@ which on a slow SD card took minutes. Packaging those four plugins *inside* the 
    `bash scripts/install.sh openclaw-2026.11.10-lite-linux-arm64.tgz --dry-run`
 4. Run it for real (the assistant is offline during the install, which can take a while the first time).
 5. Send a real WhatsApp message and confirm the assistant answers, and try a prompt that uses your model provider. CI cannot test this
-   (it has no real accounts). WhatsApp worked on the author's Pi, but check it with **your** accounts.
+   (it has no real accounts). WhatsApp and OpenAI worked on the author's Pi, but check them with **your** accounts.
 
 Full guide, options and the transient-unit case: [docs/INSTALL.md](docs/INSTALL.md). If you use a coding agent on the Pi, give it
 [docs/AGENT-INSTRUCTIONS.md](docs/AGENT-INSTRUCTIONS.md).

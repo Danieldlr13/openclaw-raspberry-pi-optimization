@@ -11,7 +11,8 @@ Be honest with yourself about these before installing.
 | Standard `systemctl --user` unit | tested in CI **only if the runner has a user session**; otherwise skipped |
 | One real Raspberry Pi 4 (4 GB, SD card) | one user's measurements, see [Results](RESULTS.md) |
 | WhatsApp working after the install | tested by the author on his own Pi (self-reported; not independently verified) |
-| An OpenAI/Codex reply and the Bedrock fallback after the install | **not confirmed** |
+| OpenAI model replies after the install (author uses a ChatGPT/Codex login) | tested by the author on his own Pi (self-reported) |
+| The Bedrock fallback after the install | **not confirmed** |
 | Any other OpenClaw version | **untested**; the installer refuses a different installed version |
 | Raspberry Pi 5, 2 GB or 8 GB models, 32-bit OS | untested (OpenClaw needs a 64-bit OS) |
 | Other channels (Telegram, Discord...) and other providers | untested; only the four bundled plugins were considered |

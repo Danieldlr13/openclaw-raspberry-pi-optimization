@@ -9,7 +9,7 @@ CONTEXT
 - The OpenClaw gateway runs as <DESCRIBE: user unit openclaw-gateway.service | systemd unit NAME | transient unit created by launcher PATH with `systemd-run`>.
 - The "lite" package is the SAME OpenClaw release (<VERSION>, built from the official tag) with the whatsapp, amazon-bedrock, codex
   and duckduckgo plugins bundled inside the package. It was tested in CI on aarch64 only with simulated credentials. It has NOT been
-  tested with real accounts by this project. The author reports WhatsApp working on his own Pi; Codex and Bedrock are unconfirmed. Confirm
+  tested with real accounts by this project. The author reports WhatsApp and OpenAI replies working on his own Pi; the Bedrock fallback is unconfirmed. Confirm
   everything on this machine at the end with a real message.
 - The package and the scripts come from the user's own build of this project. The user will give you the .tgz, SHA256SUMS and the
   scripts/ folder, or tell you where they are. Do not ask for or store GitHub tokens.

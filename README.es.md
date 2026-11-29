@@ -25,7 +25,8 @@ carpeta `scripts/`, lee `scripts/install.sh`, ejecútalo primero con `--dry-run`
 
 **Estado de verificación:** la instalación, el arranque y la vuelta atrás están probados automáticamente en ARM64 con credenciales
 simuladas. **WhatsApp lo probó el autor en su propia Pi y funciona** (dato reportado por él, no verificado de forma independiente).
-Las respuestas de OpenAI/Codex y el fallback a Bedrock **no están confirmados**. Comprueba todo con **tus** cuentas enviando un
+**Las respuestas de OpenAI también funcionan** (el autor usa inicio de sesión de ChatGPT/Codex; mismo tipo de dato reportado). El
+fallback a Bedrock **no está confirmado**. Comprueba todo con **tus** cuentas enviando un
 mensaje real tras instalar. Para volver atrás: `scripts/rollback.sh <carpeta-de-la-copia>`.
 
 Licencia [MIT](LICENSE).
